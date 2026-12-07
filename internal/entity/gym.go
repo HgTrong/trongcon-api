@@ -37,6 +37,9 @@ type TrainerProfile struct {
 	YearsExperience     int        `json:"years_experience" gorm:"not null;default:0"`
 	IsPublic            bool       `json:"is_public" gorm:"not null;default:true;index"`
 	Views               int64      `json:"views" gorm:"not null;default:0"`
+	// ResultImages: JSON []string of photo URLs showcasing student results/
+	// transformations, shown on the public trainer profile.
+	ResultImages string `json:"-" gorm:"column:result_images;type:text"`
 	// Booking / schedule controls (slot-based PT booking).
 	SessionDurationMin  int        `json:"session_duration_min" gorm:"not null;default:60"`
 	AcceptingNewClients bool       `json:"accepting_new_clients" gorm:"not null;default:true;index"`

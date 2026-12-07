@@ -66,6 +66,7 @@ func NewRouter(cfg config.Config, deps Deps) *gin.Engine {
 			Upload:       deps.Admin.Upload,
 			GymCommerce:  deps.Admin.GymCommerce,
 			ContentShare: deps.ContentShare,
+			Gym:          deps.Admin.Gym,
 		}, cfg.JWTSecret, deps.Premium)
 
 		publicrouter.Register(v1, deps.Public, cfg.JWTSecret, deps.Premium)

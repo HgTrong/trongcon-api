@@ -1,0 +1,13 @@
+# Binaries
+api
+api.exe
+*.exe
+
+# Secrets (không bao giờ đưa vào image)
+.env
+.env.*
+!.env.example
+
+# VCS / misc
+.git
+*.log

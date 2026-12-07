@@ -7,6 +7,7 @@ import (
 
 	gymv1 "trongcon-api/api/gym/v1"
 	"trongcon-api/api/swagger"
+	"trongcon-api/internal/http/middleware"
 	"trongcon-api/internal/service"
 
 	"github.com/gin-gonic/gin"
@@ -210,6 +211,39 @@ func (c *Controller) UpdateTrainer(ctx *gin.Context) {
 		return
 	}
 	res, err := c.svc.UpdateTrainer(ctx.Request.Context(), id, &req)
+	if err != nil {
+		writeErr(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, res)
+}
+
+func (c *Controller) GetMyTrainerProfile(ctx *gin.Context) {
+	userID, ok := middleware.GetUserID(ctx)
+	if !ok {
+		ctx.JSON(http.StatusUnauthorized, swagger.ErrBody{Error: "unauthorized"})
+		return
+	}
+	res, err := c.svc.GetMyTrainerProfile(ctx.Request.Context(), userID)
+	if err != nil {
+		writeErr(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, res)
+}
+
+func (c *Controller) UpdateMyTrainerProfile(ctx *gin.Context) {
+	userID, ok := middleware.GetUserID(ctx)
+	if !ok {
+		ctx.JSON(http.StatusUnauthorized, swagger.ErrBody{Error: "unauthorized"})
+		return
+	}
+	var req gymv1.UpdateTrainerReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		ctx.JSON(http.StatusBadRequest, swagger.ErrBody{Error: err.Error()})
+		return
+	}
+	res, err := c.svc.UpdateMyTrainerProfile(ctx.Request.Context(), userID, &req)
 	if err != nil {
 		writeErr(ctx, err)
 		return

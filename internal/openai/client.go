@@ -49,22 +49,61 @@ func (c *Client) Model() string {
 	return c.model
 }
 
+// isTransientErr flags errors worth an automatic retry: provider-side overload
+// or rate limiting. Some OpenAI-compatible providers (e.g. Gemini's
+// compatibility shim) leak their own native error shape instead of OpenAI's
+// on failure, which the SDK can't parse into a typed error — so this matches
+// on the raw error text instead of a structured status code.
+func isTransientErr(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "503") ||
+		strings.Contains(msg, "429") ||
+		strings.Contains(msg, "UNAVAILABLE") ||
+		strings.Contains(msg, "high demand") ||
+		strings.Contains(msg, "rate limit") ||
+		strings.Contains(msg, "overloaded")
+}
+
+// withRetry retries a transient provider overload up to `attempts` times with
+// a short, increasing delay — most "high demand" errors clear up within a
+// couple of seconds, so this alone recovers a good share of them silently.
+func withRetry(ctx context.Context, attempts int, fn func(callCtx context.Context) (goopenai.ChatCompletionResponse, error), timeout time.Duration) (goopenai.ChatCompletionResponse, error) {
+	var resp goopenai.ChatCompletionResponse
+	var err error
+	for i := 0; i < attempts; i++ {
+		callCtx, cancel := context.WithTimeout(ctx, timeout)
+		resp, err = fn(callCtx)
+		cancel()
+		if err == nil || !isTransientErr(err) || i == attempts-1 {
+			return resp, err
+		}
+		select {
+		case <-ctx.Done():
+			return resp, ctx.Err()
+		case <-time.After(time.Duration(i+1) * 1200 * time.Millisecond):
+		}
+	}
+	return resp, err
+}
+
 // ChatJSON asks the model for a JSON object response (no tools).
 func (c *Client) ChatJSON(ctx context.Context, system, user string) (string, error) {
-	callCtx, cancel := context.WithTimeout(ctx, c.timeout)
-	defer cancel()
-
-	resp, err := c.sdk.CreateChatCompletion(callCtx, goopenai.ChatCompletionRequest{
-		Model: c.model,
-		Messages: []goopenai.ChatCompletionMessage{
-			{Role: goopenai.ChatMessageRoleSystem, Content: system},
-			{Role: goopenai.ChatMessageRoleUser, Content: user},
-		},
-		ResponseFormat: &goopenai.ChatCompletionResponseFormat{
-			Type: goopenai.ChatCompletionResponseFormatTypeJSONObject,
-		},
-		Temperature: 0.4,
-	})
+	resp, err := withRetry(ctx, 3, func(callCtx context.Context) (goopenai.ChatCompletionResponse, error) {
+		return c.sdk.CreateChatCompletion(callCtx, goopenai.ChatCompletionRequest{
+			Model: c.model,
+			Messages: []goopenai.ChatCompletionMessage{
+				{Role: goopenai.ChatMessageRoleSystem, Content: system},
+				{Role: goopenai.ChatMessageRoleUser, Content: user},
+			},
+			ResponseFormat: &goopenai.ChatCompletionResponseFormat{
+				Type: goopenai.ChatCompletionResponseFormatTypeJSONObject,
+			},
+			Temperature: 0.4,
+		})
+	}, c.timeout)
 	if err != nil {
 		return "", err
 	}
@@ -88,14 +127,14 @@ func (c *Client) ChatWithTools(
 	msgs := append([]goopenai.ChatCompletionMessage{}, messages...)
 
 	for round := 0; round < maxRounds; round++ {
-		callCtx, cancel := context.WithTimeout(ctx, c.timeout)
-		resp, err := c.sdk.CreateChatCompletion(callCtx, goopenai.ChatCompletionRequest{
-			Model:       c.model,
-			Messages:    msgs,
-			Tools:       tools,
-			Temperature: 0.5,
-		})
-		cancel()
+		resp, err := withRetry(ctx, 3, func(callCtx context.Context) (goopenai.ChatCompletionResponse, error) {
+			return c.sdk.CreateChatCompletion(callCtx, goopenai.ChatCompletionRequest{
+				Model:       c.model,
+				Messages:    msgs,
+				Tools:       tools,
+				Temperature: 0.5,
+			})
+		}, c.timeout)
 		if err != nil {
 			return "", err
 		}
@@ -122,13 +161,13 @@ func (c *Client) ChatWithTools(
 	}
 
 	// Final reply without tools
-	callCtx, cancel := context.WithTimeout(ctx, c.timeout)
-	defer cancel()
-	resp, err := c.sdk.CreateChatCompletion(callCtx, goopenai.ChatCompletionRequest{
-		Model:       c.model,
-		Messages:    msgs,
-		Temperature: 0.5,
-	})
+	resp, err := withRetry(ctx, 3, func(callCtx context.Context) (goopenai.ChatCompletionResponse, error) {
+		return c.sdk.CreateChatCompletion(callCtx, goopenai.ChatCompletionRequest{
+			Model:       c.model,
+			Messages:    msgs,
+			Temperature: 0.5,
+		})
+	}, c.timeout)
 	if err != nil {
 		return "", err
 	}

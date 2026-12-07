@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -20,9 +21,9 @@ import (
 	"gorm.io/gorm"
 )
 
-var ErrAIUnavailable = errors.New("AI coach is not configured (missing OPENAI_API_KEY)")
-var ErrAIChatThreadNotFound = errors.New("chat thread not found")
-var ErrAIGenerationFailed = errors.New("AI generation failed — try again with clearer preferences")
+var ErrAIUnavailable = errors.New("Trợ lý AI hiện chưa được cấu hình (thiếu OPENAI_API_KEY)")
+var ErrAIChatThreadNotFound = errors.New("Không tìm thấy cuộc trò chuyện")
+var ErrAIGenerationFailed = errors.New("Trợ lý AI đang quá tải hoặc gặp sự cố, vui lòng thử lại sau ít phút")
 
 type AICoachService interface {
 	GenerateMealPlan(ctx context.Context, userID uint, req *aiv1.GenerateMealPlanReq) (*aiv1.GenerateMealPlanRes, error)
@@ -255,7 +256,8 @@ Catalog (%d foods):
 
 	raw, err := s.client.ChatJSON(ctx, system, userPrompt)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrAIGenerationFailed, err)
+		log.Printf("ai coach: chat completion failed: %v", err)
+		return nil, ErrAIGenerationFailed
 	}
 	var out llmMealPlanOut
 	if err := oaiclient.DecodeJSON(raw, &out); err != nil {
@@ -551,7 +553,8 @@ Catalog (%d exercises):
 
 	raw, err := s.client.ChatJSON(ctx, system, userPrompt)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrAIGenerationFailed, err)
+		log.Printf("ai coach: chat completion failed: %v", err)
+		return nil, ErrAIGenerationFailed
 	}
 	var out llmRoutineOut
 	if err := oaiclient.DecodeJSON(raw, &out); err != nil {
@@ -885,10 +888,11 @@ Be concise, actionable, and safety-aware. Reply in the user's language.`,
 		return `{"error":"unknown tool"}`, nil
 	}, 3)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrAIGenerationFailed, err)
+		log.Printf("ai coach: chat completion failed: %v", err)
+		return nil, ErrAIGenerationFailed
 	}
 	if reply == "" {
-		reply = "I couldn't find a clear answer — try asking about a specific exercise, food, or your routine."
+		reply = "Mình chưa tìm được câu trả lời rõ ràng — bạn thử hỏi cụ thể hơn về một bài tập, món ăn, hoặc lịch tập của bạn nhé."
 	}
 
 	if err := s.chatRepo.AddMessage(ctx, &entity.AiChatMessage{

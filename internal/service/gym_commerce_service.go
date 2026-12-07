@@ -119,6 +119,9 @@ type GymCommerceService interface {
 	// User / public — PT calendar booking
 	GetMyBookingSettings(ctx context.Context, trainerUserID uint) (*gcv1.BookingSettingsRes, error)
 	UpdateMyBookingSettings(ctx context.Context, trainerUserID uint, req *gcv1.BookingSettingsReq) (*gcv1.BookingSettingsRes, error)
+	// TrainerBookingStatusPublic is the anonymous-safe capacity view shown on
+	// the member-facing trainer profile page before checkout.
+	TrainerBookingStatusPublic(ctx context.Context, trainerProfileID uint) (*gcv1.TrainerBookingStatusRes, error)
 	GetMyWorkingHours(ctx context.Context, trainerUserID uint) (*gcv1.ListRes, error)
 	SetMyWorkingHours(ctx context.Context, trainerUserID uint, req *gcv1.SetWorkingHoursReq) (*gcv1.ListRes, error)
 	ListMyBlockedSlots(ctx context.Context, trainerUserID uint, from, to time.Time) (*gcv1.ListRes, error)
@@ -152,6 +155,10 @@ type GymCommerceService interface {
 	AdminContentFunnel(ctx context.Context, trainerProfileID uint) (*gcv1.ContentFunnelRes, error)
 	AdminTrainerQuality(ctx context.Context, trainerProfileID uint) (*gcv1.TrainerQualityRes, error)
 	AdminTrainerCalendar(ctx context.Context, trainerProfileID uint, from, to time.Time) (*gcv1.TrainerCalendarRes, error)
+	// MyTrainerCalendar / MyContentFunnel are the PT's own view of the same data
+	// exposed to admin above — resolved by userID so a PT only ever sees their own.
+	MyTrainerCalendar(ctx context.Context, userID uint, from, to time.Time) (*gcv1.TrainerCalendarRes, error)
+	MyContentFunnel(ctx context.Context, userID uint) (*gcv1.ContentFunnelRes, error)
 	CreatePTReview(ctx context.Context, studentUserID uint, req *gcv1.CreatePTReviewReq) (*gcv1.PTReviewRes, error)
 	ListPTReviews(ctx context.Context, trainerProfileID uint, page, limit int) (*gcv1.ListRes, error)
 	TouchPTFunnel(ctx context.Context, viewerUserID uint, req *gcv1.TouchPTFunnelReq) error

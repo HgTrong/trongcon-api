@@ -90,27 +90,29 @@ type DeleteRes struct {
 }
 
 type CreateTrainerReq struct {
-	UserID          uint   `json:"user_id" binding:"required"`
-	BranchID        *uint  `json:"branch_id"`
-	DisplayName     string `json:"display_name" binding:"required,min=1,max=200"`
-	Title           string `json:"title"`
-	Bio             string `json:"bio"`
-	Specialties     string `json:"specialties"`
-	Certifications  string `json:"certifications"`
-	YearsExperience int    `json:"years_experience"`
-	IsPublic        *bool  `json:"is_public"`
+	UserID          uint     `json:"user_id" binding:"required"`
+	BranchID        *uint    `json:"branch_id"`
+	DisplayName     string   `json:"display_name" binding:"required,min=1,max=200"`
+	Title           string   `json:"title"`
+	Bio             string   `json:"bio"`
+	Specialties     string   `json:"specialties"`
+	Certifications  string   `json:"certifications"`
+	YearsExperience int      `json:"years_experience"`
+	IsPublic        *bool    `json:"is_public"`
+	ResultImages    []string `json:"result_images"`
 }
 
 type UpdateTrainerReq struct {
-	BranchID        *uint   `json:"branch_id"`
-	ClearBranch     bool    `json:"clear_branch"`
-	DisplayName     *string `json:"display_name" binding:"omitempty,min=1,max=200"`
-	Title           *string `json:"title"`
-	Bio             *string `json:"bio"`
-	Specialties     *string `json:"specialties"`
-	Certifications  *string `json:"certifications"`
-	YearsExperience *int    `json:"years_experience"`
-	IsPublic        *bool   `json:"is_public"`
+	BranchID        *uint     `json:"branch_id"`
+	ClearBranch     bool      `json:"clear_branch"`
+	DisplayName     *string   `json:"display_name" binding:"omitempty,min=1,max=200"`
+	Title           *string   `json:"title"`
+	Bio             *string   `json:"bio"`
+	Specialties     *string   `json:"specialties"`
+	Certifications  *string   `json:"certifications"`
+	YearsExperience *int      `json:"years_experience"`
+	IsPublic        *bool     `json:"is_public"`
+	ResultImages    *[]string `json:"result_images"` // nil = leave unchanged; empty = clear
 }
 
 type ListTrainerReq struct {
@@ -139,6 +141,7 @@ type TrainerRes struct {
 	YearsExperience int        `json:"years_experience"`
 	IsPublic        bool       `json:"is_public"`
 	Views           int64      `json:"views"`
+	ResultImages    []string   `json:"result_images"`
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
 }

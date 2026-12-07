@@ -1,0 +1,31 @@
+# Render Blueprint cho repo HgTrong/trongcon-api (Go API, Docker).
+# Dùng: Render Dashboard > New + > Blueprint > chọn repo trongcon-api.
+# Database dùng Neon (Postgres free, không hết hạn) — điền DB_* khi tạo Blueprint.
+services:
+  - type: web
+    name: trongcon-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: singapore
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true          # Render tự sinh chuỗi bí mật mạnh
+      - key: DB_SSLMODE
+        value: require                # Neon bắt buộc SSL
+      - key: DB_TIMEZONE
+        value: Asia/Ho_Chi_Minh
+      - key: DB_PORT
+        value: "5432"
+      - key: DB_HOST
+        sync: false                   # điền từ Neon
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: URL_FE_APP
+        sync: false                   # điền URL Vercel sau (tùy chọn)

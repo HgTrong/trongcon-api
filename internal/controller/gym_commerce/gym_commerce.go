@@ -1251,6 +1251,20 @@ func (c *Controller) ListPublicPTPackagesByTrainer(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, res)
 }
 
+func (c *Controller) TrainerBookingStatusPublic(ctx *gin.Context) {
+	trainerID, err := parseUintParam(ctx, "id")
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, swagger.ErrBody{Error: "invalid id"})
+		return
+	}
+	res, err := c.svc.TrainerBookingStatusPublic(ctx.Request.Context(), trainerID)
+	if err != nil {
+		writeErr(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, res)
+}
+
 // ============================== User: PT schedule / slot booking ==============================
 
 func parseRFC3339Query(ctx *gin.Context, name string) (time.Time, error) {
@@ -1527,6 +1541,42 @@ func (c *Controller) AdminListTrainerBookings(ctx *gin.Context) {
 		return
 	}
 	res, err := c.svc.AdminListTrainerBookings(ctx.Request.Context(), id, from, to)
+	if err != nil {
+		writeErr(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, res)
+}
+
+func (c *Controller) MyContentFunnel(ctx *gin.Context) {
+	userID, ok := requireUserID(ctx)
+	if !ok {
+		return
+	}
+	res, err := c.svc.MyContentFunnel(ctx.Request.Context(), userID)
+	if err != nil {
+		writeErr(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, res)
+}
+
+func (c *Controller) MyTrainerCalendar(ctx *gin.Context) {
+	userID, ok := requireUserID(ctx)
+	if !ok {
+		return
+	}
+	from, err := parseRFC3339Query(ctx, "from")
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, swagger.ErrBody{Error: err.Error()})
+		return
+	}
+	to, err := parseRFC3339Query(ctx, "to")
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, swagger.ErrBody{Error: err.Error()})
+		return
+	}
+	res, err := c.svc.MyTrainerCalendar(ctx.Request.Context(), userID, from, to)
 	if err != nil {
 		writeErr(ctx, err)
 		return

@@ -13,6 +13,14 @@ import (
 	"gorm.io/gorm"
 )
 
+func (s *gymCommerceService) MyContentFunnel(ctx context.Context, userID uint) (*gcv1.ContentFunnelRes, error) {
+	t, err := s.trainerProfileForUser(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return s.AdminContentFunnel(ctx, t.ID)
+}
+
 func (s *gymCommerceService) AdminContentFunnel(ctx context.Context, trainerProfileID uint) (*gcv1.ContentFunnelRes, error) {
 	t, err := s.trainerRepo.GetByID(ctx, trainerProfileID)
 	if err != nil {
@@ -122,6 +130,14 @@ func (s *gymCommerceService) AdminTrainerQuality(ctx context.Context, trainerPro
 		ActiveClients:     active,
 		TotalClientsEver:  ever,
 	}, nil
+}
+
+func (s *gymCommerceService) MyTrainerCalendar(ctx context.Context, userID uint, from, to time.Time) (*gcv1.TrainerCalendarRes, error) {
+	t, err := s.trainerProfileForUser(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return s.AdminTrainerCalendar(ctx, t.ID, from, to)
 }
 
 func (s *gymCommerceService) AdminTrainerCalendar(ctx context.Context, trainerProfileID uint, from, to time.Time) (*gcv1.TrainerCalendarRes, error) {

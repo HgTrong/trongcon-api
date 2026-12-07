@@ -420,6 +420,20 @@ type BookingSettingsRes struct {
 	ActiveClients       int  `json:"active_clients"`
 }
 
+// TrainerBookingStatusRes is the public-safe view of a trainer's capacity —
+// shown to members before checkout, so "PT is full" surfaces on the profile
+// page instead of only as a checkout error.
+type TrainerBookingStatusRes struct {
+	TrainerProfileID    uint `json:"trainer_profile_id"`
+	AcceptingNewClients bool `json:"accepting_new_clients"`
+	BookingPaused       bool `json:"booking_paused"`
+	MaxActiveClients    int  `json:"max_active_clients"`
+	ActiveClients       int  `json:"active_clients"`
+	// IsFull is true when a brand-new client could not purchase a package
+	// right now (existing clients of this trainer are never blocked).
+	IsFull bool `json:"is_full"`
+}
+
 type AvailableSlotRes struct {
 	StartsAt time.Time `json:"starts_at"`
 	EndsAt   time.Time `json:"ends_at"`

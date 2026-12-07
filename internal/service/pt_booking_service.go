@@ -101,6 +101,30 @@ func (s *gymCommerceService) assertCanPurchasePTPackage(ctx context.Context, use
 	return nil
 }
 
+// TrainerBookingStatusPublic exposes the same capacity signal used by
+// assertCanPurchasePTPackage, so the member-facing trainer page can show
+// "PT is full" before checkout instead of only as a payment error.
+func (s *gymCommerceService) TrainerBookingStatusPublic(ctx context.Context, trainerProfileID uint) (*gcv1.TrainerBookingStatusRes, error) {
+	t, err := s.trainerRepo.GetByID(ctx, trainerProfileID)
+	if err != nil {
+		return nil, notFoundOr(err, "không tìm thấy huấn luyện viên")
+	}
+	active, err := s.userPtPkgRepo.CountActiveClients(ctx, t.ID)
+	if err != nil {
+		return nil, err
+	}
+	isFull := t.BookingPaused || !t.AcceptingNewClients ||
+		(t.MaxActiveClients > 0 && int(active) >= t.MaxActiveClients)
+	return &gcv1.TrainerBookingStatusRes{
+		TrainerProfileID:    t.ID,
+		AcceptingNewClients: t.AcceptingNewClients,
+		BookingPaused:       t.BookingPaused,
+		MaxActiveClients:    t.MaxActiveClients,
+		ActiveClients:       int(active),
+		IsFull:              isFull,
+	}, nil
+}
+
 func (s *gymCommerceService) bookingSettingsRes(ctx context.Context, t *entity.TrainerProfile) (*gcv1.BookingSettingsRes, error) {
 	active, err := s.userPtPkgRepo.CountActiveClients(ctx, t.ID)
 	if err != nil {
@@ -115,6 +139,7 @@ func (s *gymCommerceService) bookingSettingsRes(ctx context.Context, t *entity.T
 		SessionDurationMin:  dur,
 		AcceptingNewClients: t.AcceptingNewClients,
 		BookingPaused:       t.BookingPaused,
+		MaxActiveClients:    t.MaxActiveClients,
 		ActiveClients:       active,
 	}, nil
 }
@@ -144,6 +169,13 @@ func (s *gymCommerceService) UpdateMyBookingSettings(ctx context.Context, traine
 	}
 	if req.BookingPaused != nil {
 		t.BookingPaused = *req.BookingPaused
+	}
+	if req.MaxActiveClients != nil {
+		m := *req.MaxActiveClients
+		if m < 0 {
+			return nil, fmt.Errorf("số học viên tối đa không được âm")
+		}
+		t.MaxActiveClients = m
 	}
 	if err := s.trainerRepo.Update(ctx, t); err != nil {
 		return nil, err

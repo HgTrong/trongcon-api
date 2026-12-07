@@ -7,6 +7,7 @@ import (
 
 	"trongcon-api/api/swagger"
 	mytrainv1 "trongcon-api/api/my_train/v1"
+	"trongcon-api/internal/entity"
 	"trongcon-api/internal/http/middleware"
 	"trongcon-api/internal/service"
 
@@ -61,6 +62,11 @@ func (c *Controller) CreateWorkout(ctx *gin.Context) {
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		ctx.JSON(http.StatusBadRequest, swagger.ErrBody{Error: err.Error()})
 		return
+	}
+	// Personal workouts are for tracking your own lifts. Only a trainer's own
+	// content is meant to reach the public catalog — never a regular member's.
+	if !middleware.HasRole(ctx, entity.RolePT) {
+		req.IsPublic = false
 	}
 	res, err := c.svc.CreateWorkout(ctx.Request.Context(), userID, &req)
 	if err != nil {
@@ -124,6 +130,10 @@ func (c *Controller) UpdateWorkout(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadRequest, swagger.ErrBody{Error: err.Error()})
 		return
 	}
+	if !middleware.HasRole(ctx, entity.RolePT) {
+		notPublic := false
+		req.IsPublic = &notPublic
+	}
 	res, err := c.svc.UpdateWorkout(ctx.Request.Context(), userID, uint(id), &req)
 	if err != nil {
 		writeErr(ctx, err)
@@ -177,6 +187,9 @@ func (c *Controller) CreateRoutine(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadRequest, swagger.ErrBody{Error: err.Error()})
 		return
 	}
+	if !middleware.HasRole(ctx, entity.RolePT) {
+		req.IsPublic = false
+	}
 	res, err := c.svc.CreateRoutine(ctx.Request.Context(), userID, &req)
 	if err != nil {
 		writeErr(ctx, err)
@@ -219,6 +232,10 @@ func (c *Controller) UpdateRoutine(ctx *gin.Context) {
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		ctx.JSON(http.StatusBadRequest, swagger.ErrBody{Error: err.Error()})
 		return
+	}
+	if !middleware.HasRole(ctx, entity.RolePT) {
+		notPublic := false
+		req.IsPublic = &notPublic
 	}
 	res, err := c.svc.UpdateRoutine(ctx.Request.Context(), userID, uint(id), &req)
 	if err != nil {

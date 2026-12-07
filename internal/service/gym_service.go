@@ -37,6 +37,11 @@ type GymService interface {
 	GetTrainerPublic(ctx context.Context, id uint) (*gymv1.GetTrainerRes, error)
 	UpdateTrainer(ctx context.Context, id uint, req *gymv1.UpdateTrainerReq) (*gymv1.UpdateTrainerRes, error)
 	DeleteTrainer(ctx context.Context, id uint) error
+	// GetMyTrainerProfile / UpdateMyTrainerProfile let a PT view and edit their
+	// own public trainer profile (Studio PT) — resolved by userID, not by
+	// trainer_profile id, so a PT can never edit anyone else's.
+	GetMyTrainerProfile(ctx context.Context, userID uint) (*gymv1.GetTrainerRes, error)
+	UpdateMyTrainerProfile(ctx context.Context, userID uint, req *gymv1.UpdateTrainerReq) (*gymv1.UpdateTrainerRes, error)
 	ListTrainers(ctx context.Context, req *gymv1.ListTrainerReq) (*gymv1.ListTrainerRes, error)
 	ListTrainersPublic(ctx context.Context, req *gymv1.ListTrainerReq) (*gymv1.ListTrainerRes, error)
 
@@ -234,8 +239,9 @@ func toTrainerRes(t *entity.TrainerProfile) gymv1.TrainerRes {
 		DisplayName: t.DisplayName, Title: t.Title, Bio: t.Bio,
 		Specialties: t.Specialties, Certifications: t.Certifications,
 		YearsExperience: t.YearsExperience, IsPublic: t.IsPublic,
-		Views: t.Views,
-		CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt,
+		Views:        t.Views,
+		ResultImages: decodeBranchGallery(t.ResultImages),
+		CreatedAt:    t.CreatedAt, UpdatedAt: t.UpdatedAt,
 	}
 	if t.User.ID > 0 {
 		res.Email = t.User.Email
@@ -569,14 +575,9 @@ func (s *gymService) GetTrainerPublic(ctx context.Context, id uint) (*gymv1.GetT
 	return &gymv1.GetTrainerRes{Trainer: toTrainerRes(t)}, nil
 }
 
-func (s *gymService) UpdateTrainer(ctx context.Context, id uint, req *gymv1.UpdateTrainerReq) (*gymv1.UpdateTrainerRes, error) {
-	t, err := s.trainerRepo.GetByID(ctx, id)
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, ErrTrainerNotFound
-		}
-		return nil, err
-	}
+// applyTrainerUpdate maps a partial UpdateTrainerReq onto an existing trainer
+// profile in place; shared by the admin (by id) and self-service (by userID) paths.
+func (s *gymService) applyTrainerUpdate(ctx context.Context, t *entity.TrainerProfile, req *gymv1.UpdateTrainerReq) error {
 	if req.ClearBranch {
 		t.BranchID = nil
 	} else if req.BranchID != nil {
@@ -585,9 +586,9 @@ func (s *gymService) UpdateTrainer(ctx context.Context, id uint, req *gymv1.Upda
 		} else {
 			if _, err := s.branchRepo.GetByID(ctx, *req.BranchID); err != nil {
 				if errors.Is(err, gorm.ErrRecordNotFound) {
-					return nil, ErrBranchNotFound
+					return ErrBranchNotFound
 				}
-				return nil, err
+				return err
 			}
 			t.BranchID = req.BranchID
 		}
@@ -613,10 +614,59 @@ func (s *gymService) UpdateTrainer(ctx context.Context, id uint, req *gymv1.Upda
 	if req.IsPublic != nil {
 		t.IsPublic = *req.IsPublic
 	}
+	if req.ResultImages != nil {
+		t.ResultImages = encodeBranchGallery(*req.ResultImages)
+	}
+	return nil
+}
+
+func (s *gymService) UpdateTrainer(ctx context.Context, id uint, req *gymv1.UpdateTrainerReq) (*gymv1.UpdateTrainerRes, error) {
+	t, err := s.trainerRepo.GetByID(ctx, id)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrTrainerNotFound
+		}
+		return nil, err
+	}
+	if err := s.applyTrainerUpdate(ctx, t, req); err != nil {
+		return nil, err
+	}
 	if err := s.trainerRepo.Update(ctx, t); err != nil {
 		return nil, err
 	}
 	fresh, err := s.trainerRepo.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return &gymv1.UpdateTrainerRes{Trainer: toTrainerRes(fresh)}, nil
+}
+
+func (s *gymService) GetMyTrainerProfile(ctx context.Context, userID uint) (*gymv1.GetTrainerRes, error) {
+	t, err := s.trainerRepo.GetByUserID(ctx, userID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrTrainerNotFound
+		}
+		return nil, err
+	}
+	return &gymv1.GetTrainerRes{Trainer: toTrainerRes(t)}, nil
+}
+
+func (s *gymService) UpdateMyTrainerProfile(ctx context.Context, userID uint, req *gymv1.UpdateTrainerReq) (*gymv1.UpdateTrainerRes, error) {
+	t, err := s.trainerRepo.GetByUserID(ctx, userID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrTrainerNotFound
+		}
+		return nil, err
+	}
+	if err := s.applyTrainerUpdate(ctx, t, req); err != nil {
+		return nil, err
+	}
+	if err := s.trainerRepo.Update(ctx, t); err != nil {
+		return nil, err
+	}
+	fresh, err := s.trainerRepo.GetByID(ctx, t.ID)
 	if err != nil {
 		return nil, err
 	}

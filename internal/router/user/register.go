@@ -6,6 +6,7 @@ import (
 	contentsharectl "trongcon-api/internal/controller/content_share"
 	enrollctl "trongcon-api/internal/controller/training_enrollment"
 	foodlogctl "trongcon-api/internal/controller/food_log"
+	gymctl "trongcon-api/internal/controller/gym"
 	gymcommercectl "trongcon-api/internal/controller/gym_commerce"
 	mytrainctl "trongcon-api/internal/controller/my_train"
 	savedctl "trongcon-api/internal/controller/saved_workout"
@@ -32,6 +33,7 @@ type Controllers struct {
 	Upload       *uploadctl.Controller
 	GymCommerce  *gymcommercectl.Controller
 	ContentShare *contentsharectl.Controller
+	Gym          *gymctl.Controller
 }
 
 func Register(g *gin.RouterGroup, c Controllers, jwtSecret string, premium service.UserSubscriptionService) {
@@ -49,6 +51,11 @@ func Register(g *gin.RouterGroup, c Controllers, jwtSecret string, premium servi
 		authed.PATCH("/me", c.User.UpdateMe)
 		authed.PUT("/avatar", c.User.UpdateAvatar)
 		authed.POST("/change-password", c.User.ChangePassword)
+
+		if c.Gym != nil {
+			authed.GET("/trainer-profile/me", c.Gym.GetMyTrainerProfile)
+			authed.PUT("/trainer-profile/me", c.Gym.UpdateMyTrainerProfile)
+		}
 
 		if c.Subscription != nil {
 			authed.POST("/subscriptions/checkout", c.Subscription.Checkout)
@@ -129,6 +136,8 @@ func Register(g *gin.RouterGroup, c Controllers, jwtSecret string, premium servi
 			authed.GET("/pt-earnings/me", gc.MyPTEarnings)
 			authed.GET("/pt-earnings/today", gc.MyTodayActivity)
 			authed.POST("/pt-earnings/mark-seen", gc.MarkStudentsSeen)
+			authed.GET("/pt-booking/calendar", gc.MyTrainerCalendar)
+			authed.GET("/pt-content-funnel", gc.MyContentFunnel)
 		}
 
 		if c.ContentShare != nil {
