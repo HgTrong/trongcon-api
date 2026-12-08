@@ -1,12 +1,10 @@
-# Binaries
-api
-api.exe
-*.exe
-
-# Secrets (không bao giờ đưa vào image)
+# Secrets — không bao giờ đưa vào image
 .env
 .env.*
 !.env.example
+
+# Binary nhị phân (LƯU Ý: không được loại 'api' trần vì sẽ loại luôn thư mục nguồn api/)
+*.exe
 
 # VCS / misc
 .git
