@@ -11,9 +11,10 @@ RUN apk add --no-cache git ca-certificates
 COPY go.mod go.sum ./
 RUN go mod download
 
-# Copy source và build binary tĩnh (pgx là pure-Go nên CGO tắt được)
+# Copy source và build binary tĩnh (pgx là pure-Go nên CGO tắt được).
+# -p=1 + GOGC thấp để giảm RAM đỉnh khi build trên builder free (tránh OOM kill).
 COPY . .
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api
+RUN CGO_ENABLED=0 GOOS=linux GOGC=40 go build -p=1 -trimpath -ldflags="-s -w" -o /out/api ./cmd/api
 
 # ---------- runtime stage ----------
 FROM alpine:3.21

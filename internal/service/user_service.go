@@ -230,7 +230,7 @@ func (s *userService) UpdateProfile(ctx context.Context, id uint, req *v1.Profil
 
 func (s *userService) UpdateAvatar(ctx context.Context, id uint, filename string, body io.Reader, contentType string) (*v1.UpdateAvatarRes, error) {
 	if s.uploadSvc == nil {
-		return nil, ErrS3NotConfigured
+		return nil, ErrOSSNotConfigured
 	}
 
 	u, err := s.repo.GetByID(ctx, id)

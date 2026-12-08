@@ -124,7 +124,7 @@ func (c *Controller) Upload(ctx *gin.Context) {
 
 func writeErr(ctx *gin.Context, err error) {
 	switch {
-	case errors.Is(err, service.ErrS3NotConfigured):
+	case errors.Is(err, service.ErrOSSNotConfigured):
 		ctx.JSON(http.StatusServiceUnavailable, swagger.ErrBody{Error: err.Error()})
 	default:
 		ctx.JSON(http.StatusInternalServerError, swagger.ErrBody{Error: err.Error()})

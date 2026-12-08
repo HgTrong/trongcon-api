@@ -10,76 +10,68 @@ import (
 
 	"trongcon-api/internal/config"
 
-	"github.com/aws/aws-sdk-go-v2/aws"
-	awsconfig "github.com/aws/aws-sdk-go-v2/config"
-	"github.com/aws/aws-sdk-go-v2/credentials"
-	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aliyun/aliyun-oss-go-sdk/oss"
 	"github.com/google/uuid"
 )
 
-var ErrS3NotConfigured = errors.New("s3 not configured: set AWS_S3_BUCKET and AWS_REGION")
+// ErrOSSNotConfigured trả về khi thiếu credentials/bucket OSS.
+var ErrOSSNotConfigured = errors.New("oss not configured: set OSS_BUCKET_NAME, OSS_ACCESS_KEY_ID and OSS_ACCESS_KEY_SECRET")
 
+// UploadService lưu file lên Alibaba Cloud OSS (thay cho AWS S3).
 type UploadService struct {
-	cfg    config.S3Config
-	client *s3.Client
+	cfg    config.OSSConfig
+	bucket *oss.Bucket
 }
 
-func NewUploadService(cfg config.S3Config) *UploadService {
+func NewUploadService(cfg config.OSSConfig) *UploadService {
 	s := &UploadService{cfg: cfg}
-	if cfg.Bucket == "" || cfg.Region == "" {
+	if cfg.Bucket == "" || cfg.AccessKeyID == "" || cfg.AccessKeySecret == "" {
 		return s
 	}
-	ctx := context.Background()
-	opts := []func(*awsconfig.LoadOptions) error{
-		awsconfig.WithRegion(cfg.Region),
-	}
-	if cfg.AccessKeyID != "" && cfg.SecretAccessKey != "" {
-		opts = append(opts, awsconfig.WithCredentialsProvider(
-			credentials.NewStaticCredentialsProvider(cfg.AccessKeyID, cfg.SecretAccessKey, ""),
-		))
-	}
-	awsCfg, err := awsconfig.LoadDefaultConfig(ctx, opts...)
+	client, err := oss.New(cfg.Endpoint, cfg.AccessKeyID, cfg.AccessKeySecret)
 	if err != nil {
 		return s
 	}
-	s.client = s3.NewFromConfig(awsCfg)
+	bucket, err := client.Bucket(cfg.Bucket)
+	if err != nil {
+		return s
+	}
+	s.bucket = bucket
 	return s
 }
 
-// Upload đưa file lên S3; folder là subpath dưới prefix (vd: categories, articles, common).
+// Upload đưa file lên OSS, trả về URL public.
+// folder là basePath của object (vd: public/posts, public/categories) do controller dựng sẵn.
+// Object không set ACL riêng -> kế thừa ACL bucket (bucket phải public-read thì URL mới mở được).
 func (s *UploadService) Upload(ctx context.Context, folder, filename string, body io.Reader, contentType string) (string, error) {
-	if s.client == nil {
-		return "", ErrS3NotConfigured
+	if s.bucket == nil {
+		return "", ErrOSSNotConfigured
 	}
 	ext := path.Ext(filename)
 	if ext == "" {
 		ext = ".bin"
 	}
 	folder = strings.Trim(folder, "/")
-	prefix := strings.Trim(s.cfg.Prefix, "/")
 	key := folder + "/" + uuid.New().String() + ext
-	if prefix != "" {
-		key = prefix + "/" + key
-	}
+
 	ct := contentType
 	if ct == "" {
 		ct = "application/octet-stream"
 	}
-	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{
-		Bucket:      aws.String(s.cfg.Bucket),
-		Key:         aws.String(key),
-		Body:        body,
-		ContentType: aws.String(ct),
-	})
-	if err != nil {
-		return "", err
+	if err := s.bucket.PutObject(key, body, oss.ContentType(ct), oss.WithContext(ctx)); err != nil {
+		return "", fmt.Errorf("upload to OSS failed: %w", err)
 	}
 	return s.publicURL(key), nil
 }
 
+// publicURL dựng URL public cho object. Ưu tiên PublicDomain (CDN/custom domain),
+// fallback về virtual-hosted style: https://<bucket>.<endpoint>/<key>.
 func (s *UploadService) publicURL(key string) string {
-	if s.cfg.PublicBaseURL != "" {
-		return strings.TrimRight(s.cfg.PublicBaseURL, "/") + "/" + key
+	key = strings.TrimPrefix(key, "/")
+	if s.cfg.PublicDomain != "" {
+		domain := strings.TrimRight(s.cfg.PublicDomain, "/")
+		domain = strings.TrimPrefix(strings.TrimPrefix(domain, "https://"), "http://")
+		return fmt.Sprintf("https://%s/%s", domain, key)
 	}
-	return fmt.Sprintf("https://%s.s3.%s.amazonaws.com/%s", s.cfg.Bucket, s.cfg.Region, key)
+	return fmt.Sprintf("https://%s.%s/%s", s.cfg.Bucket, s.cfg.Endpoint, key)
 }

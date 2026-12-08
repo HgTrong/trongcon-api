@@ -108,7 +108,7 @@ func main() {
 	ptReviewRepo := repository.NewPTReviewRepository(db.Connection)
 	ptGrowth := service.NewPTGrowthTracker(trainerRepo, ptStatRepo, ptAttrRepo)
 
-	uploadSvc := service.NewUploadService(cfg.S3)
+	uploadSvc := service.NewUploadService(cfg.OSS)
 	userSvc := service.NewUserService(userRepo, roleRepo, uploadSvc)
 	categorySvc := service.NewCategoryService(categoryRepo)
 	articleSvc := service.NewArticleService(articleRepo, categoryRepo, userRepo, trainerRepo, ptGrowth)

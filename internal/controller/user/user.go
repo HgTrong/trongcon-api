@@ -277,7 +277,7 @@ func writeErr(ctx *gin.Context, err error) {
 		ctx.JSON(http.StatusNotFound, swagger.ErrBody{Error: "Không tìm thấy người dùng"})
 	case errors.Is(err, service.ErrInvalidPayload):
 		ctx.JSON(http.StatusBadRequest, swagger.ErrBody{Error: "Dữ liệu không hợp lệ"})
-	case errors.Is(err, service.ErrS3NotConfigured):
+	case errors.Is(err, service.ErrOSSNotConfigured):
 		ctx.JSON(http.StatusServiceUnavailable, swagger.ErrBody{Error: "Dịch vụ tải ảnh chưa cấu hình"})
 	default:
 		ctx.JSON(http.StatusInternalServerError, swagger.ErrBody{Error: "Có lỗi xảy ra. Vui lòng thử lại"})

@@ -17,13 +17,14 @@ type DbConfig struct {
 	TimeZone string
 }
 
-type S3Config struct {
+// OSSConfig cấu hình Alibaba Cloud OSS (thay cho AWS S3).
+type OSSConfig struct {
+	Endpoint        string // vd: oss-ap-southeast-1.aliyuncs.com
 	Region          string
 	Bucket          string
 	AccessKeyID     string
-	SecretAccessKey string
-	Prefix          string
-	PublicBaseURL   string
+	AccessKeySecret string
+	PublicDomain    string // rỗng -> tự build URL từ Bucket + Endpoint
 }
 
 type OpenAIConfig struct {
@@ -81,7 +82,7 @@ type Config struct {
 	JWTSecret     string
 	JWTExpiration time.Duration
 	DB            DbConfig
-	S3            S3Config
+	OSS           OSSConfig
 	OpenAI        OpenAIConfig
 	PayPal        PayPalConfig
 	Stripe        StripeConfig
@@ -107,13 +108,13 @@ func Load() Config {
 			SSLMode:  getenv("DB_SSLMODE", "disable"),
 			TimeZone: getenv("DB_TIMEZONE", "UTC"),
 		},
-		S3: S3Config{
-			Region:          getenv("AWS_REGION", ""),
-			Bucket:          getenv("AWS_S3_BUCKET", ""),
-			AccessKeyID:     getenv("AWS_ACCESS_KEY_ID", ""),
-			SecretAccessKey: getenv("AWS_SECRET_ACCESS_KEY", ""),
-			Prefix:          getenv("AWS_S3_PREFIX", "public/images"),
-			PublicBaseURL:   getenv("AWS_S3_PUBLIC_BASE_URL", ""),
+		OSS: OSSConfig{
+			Bucket:          getenv("OSS_BUCKET_NAME", ""),
+			Endpoint:        getenv("OSS_ENDPOINT", "oss-ap-southeast-1.aliyuncs.com"),
+			Region:          getenv("OSS_REGION", "ap-southeast-1"),
+			AccessKeyID:     getenv("OSS_ACCESS_KEY_ID", ""),
+			AccessKeySecret: getenv("OSS_ACCESS_KEY_SECRET", ""),
+			PublicDomain:    getenv("OSS_PUBLIC_DOMAIN", ""),
 		},
 		OpenAI: OpenAIConfig{
 			APIKey:      getenv("OPENAI_API_KEY", ""),
