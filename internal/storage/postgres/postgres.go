@@ -109,6 +109,7 @@ func autoMigrate(db *gorm.DB) error {
 		&entity.PTPackageChatMessage{},
 		&entity.PTPackageChatRead{},
 		&entity.PTContentStat{},
+		&entity.ContentViewLog{},
 		&entity.PTAttribution{},
 		&entity.PTReview{},
 		&entity.GymCheckIn{},

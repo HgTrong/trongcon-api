@@ -278,6 +278,22 @@ type PTContentStat struct {
 
 func (PTContentStat) TableName() string { return "pt_content_stats" }
 
+// ContentViewLog is one visit to a PT-authored content item (guests included).
+type ContentViewLog struct {
+	BaseEntity
+	TrainerProfileID uint       `json:"trainer_profile_id" gorm:"not null;index:idx_view_log_content,priority:1"`
+	ContentType      string     `json:"content_type" gorm:"type:varchar(32);not null;index:idx_view_log_content,priority:2"`
+	ContentID        uint       `json:"content_id" gorm:"not null;index:idx_view_log_content,priority:3"`
+	ViewerUserID     uint       `json:"viewer_user_id" gorm:"not null;default:0;index"` // 0 = guest
+	VisitorID        string     `json:"visitor_id" gorm:"type:varchar(64)"`             // random per-browser id
+	UserAgent        string     `json:"user_agent" gorm:"type:varchar(400)"`
+	Token            string     `json:"-" gorm:"type:varchar(64);not null;uniqueIndex"` // lets the page report when it is left
+	LeftAt           *time.Time `json:"left_at"`
+	DurationSeconds  int64      `json:"duration_seconds" gorm:"not null;default:0"` // time the page was visible
+}
+
+func (ContentViewLog) TableName() string { return "content_view_logs" }
+
 // PTAttribution remembers the last PT content a user engaged with (for funnel → booking).
 type PTAttribution struct {
 	BaseEntity

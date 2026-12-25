@@ -59,6 +59,7 @@ func Register(r *gin.RouterGroup, c *gcctl.Controller) {
 	r.GET("/trainers/:id/clients", c.AdminListTrainerClients)
 	r.GET("/trainers/:id/bookings", c.AdminListTrainerBookings)
 	r.GET("/trainers/:id/content-funnel", c.AdminContentFunnel)
+	r.GET("/trainers/:id/content-views", c.AdminContentViewLogs)
 	r.GET("/trainers/:id/quality", c.AdminTrainerQuality)
 	r.GET("/trainers/:id/calendar", c.AdminTrainerCalendar)
 	r.GET("/trainers/:id/reviews", c.ListPTReviews)

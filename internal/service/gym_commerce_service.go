@@ -153,6 +153,7 @@ type GymCommerceService interface {
 	AdminListTrainerClients(ctx context.Context, trainerProfileID uint, page, limit int, status string) (*gcv1.ListRes, error)
 	AdminListTrainerBookings(ctx context.Context, trainerProfileID uint, from, to time.Time) (*gcv1.ListRes, error)
 	AdminContentFunnel(ctx context.Context, trainerProfileID uint) (*gcv1.ContentFunnelRes, error)
+	AdminContentViewLogs(ctx context.Context, trainerProfileID uint, req *gcv1.ContentViewLogReq) (*gcv1.ListRes, error)
 	AdminTrainerQuality(ctx context.Context, trainerProfileID uint) (*gcv1.TrainerQualityRes, error)
 	AdminTrainerCalendar(ctx context.Context, trainerProfileID uint, from, to time.Time) (*gcv1.TrainerCalendarRes, error)
 	// MyTrainerCalendar / MyContentFunnel are the PT's own view of the same data
@@ -190,6 +191,7 @@ type gymCommerceService struct {
 	blockedRepo    repository.PTBlockedSlotRepository
 	recurringRepo  repository.PTRecurringBookingRepository
 	statRepo       repository.PTContentStatRepository
+	viewLogRepo    repository.ContentViewLogRepository
 	attrRepo       repository.PTAttributionRepository
 	reviewRepo     repository.PTReviewRepository
 	growth         PTGrowthTracker
@@ -235,6 +237,7 @@ func NewGymCommerceService(
 	blockedRepo repository.PTBlockedSlotRepository,
 	recurringRepo repository.PTRecurringBookingRepository,
 	statRepo repository.PTContentStatRepository,
+	viewLogRepo repository.ContentViewLogRepository,
 	attrRepo repository.PTAttributionRepository,
 	reviewRepo repository.PTReviewRepository,
 	growth PTGrowthTracker,
@@ -257,7 +260,7 @@ func NewGymCommerceService(
 		bookingRepo: bookingRepo, ptPkgRepo: ptPkgRepo, userPtPkgRepo: userPtPkgRepo,
 		sessionLogRepo: sessionLogRepo, offerRepo: offerRepo, chatRepo: chatRepo,
 		hoursRepo: hoursRepo, blockedRepo: blockedRepo, recurringRepo: recurringRepo,
-		statRepo: statRepo, attrRepo: attrRepo, reviewRepo: reviewRepo, growth: growth,
+		statRepo: statRepo, viewLogRepo: viewLogRepo, attrRepo: attrRepo, reviewRepo: reviewRepo, growth: growth,
 		revShareRepo: revShareRepo, earningRepo: earningRepo,
 		trainerRepo: trainerRepo, userRepo: userRepo, vnpay: vnpay, stripe: stripe,
 		db: db,

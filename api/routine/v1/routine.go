@@ -87,6 +87,18 @@ type RoutineWorkoutRes struct {
 	UpdatedAt     time.Time        `json:"updated_at"`
 }
 
+// ViewQuery holds tracking params of the public detail endpoint.
+type ViewQuery struct {
+	VisitorID string `form:"visitor_id"`
+	NoTrack   bool   `form:"no_track"` // title lookups that are not real views
+}
+
+// LeaveReq reports that a viewer left the routine page.
+type LeaveReq struct {
+	ViewToken       string `json:"view_token" binding:"required"`
+	DurationSeconds int64  `json:"duration_seconds"`
+}
+
 type RoutineRes struct {
 	ID            uint                `json:"id"`
 	Title         string              `json:"title"`
@@ -102,6 +114,7 @@ type RoutineRes struct {
 	ExerciseCount int                 `json:"exercise_count"`
 	TotalSets     int                 `json:"total_sets"`
 	Views         int64               `json:"views"`
+	ViewToken     string              `json:"view_token,omitempty"` // public detail only; echo it to /routines/:id/leave
 	CreatedAt     time.Time           `json:"created_at"`
 	UpdatedAt     time.Time           `json:"updated_at"`
 }

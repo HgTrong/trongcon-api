@@ -83,13 +83,38 @@ func (c *Controller) GetByIDPublic(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadRequest, swagger.ErrBody{Error: "invalid id"})
 		return
 	}
+	var q routinev1.ViewQuery
+	if err := ctx.ShouldBindQuery(&q); err != nil {
+		ctx.JSON(http.StatusBadRequest, swagger.ErrBody{Error: err.Error()})
+		return
+	}
 	viewerUserID, _ := middleware.GetUserID(ctx)
-	res, err := c.svc.GetByIDPublic(ctx.Request.Context(), id, viewerUserID)
+	viewer := service.ContentViewer{UserID: viewerUserID, VisitorID: q.VisitorID, UserAgent: ctx.Request.UserAgent()}
+	res, err := c.svc.GetByIDPublic(ctx.Request.Context(), id, viewer, !q.NoTrack)
 	if err != nil {
 		writeErr(ctx, err)
 		return
 	}
 	ctx.JSON(http.StatusOK, res)
+}
+
+// Leave is called via navigator.sendBeacon, so the JSON body arrives as text/plain.
+func (c *Controller) Leave(ctx *gin.Context) {
+	id, err := parseUintParam(ctx, "id")
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, swagger.ErrBody{Error: "invalid id"})
+		return
+	}
+	var req routinev1.LeaveReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		ctx.JSON(http.StatusBadRequest, swagger.ErrBody{Error: err.Error()})
+		return
+	}
+	if err := c.svc.LogLeave(ctx.Request.Context(), id, &req); err != nil {
+		writeErr(ctx, err)
+		return
+	}
+	ctx.Status(http.StatusNoContent)
 }
 
 func (c *Controller) Update(ctx *gin.Context) {

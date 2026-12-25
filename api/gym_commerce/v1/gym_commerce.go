@@ -539,6 +539,25 @@ type ContentFunnelRes struct {
 	Items               []ContentFunnelItemRes `json:"items"`
 }
 
+type ContentViewLogReq struct {
+	ContentType string `form:"content_type" binding:"required"`
+	ContentID   uint   `form:"content_id" binding:"required"`
+	Page        int    `form:"page"`
+	Limit       int    `form:"limit"`
+}
+
+type ContentViewLogRes struct {
+	ID              uint       `json:"id"`
+	ViewerUserID    uint       `json:"viewer_user_id"` // 0 = guest
+	ViewerName      string     `json:"viewer_name,omitempty"`
+	ViewerEmail     string     `json:"viewer_email,omitempty"`
+	VisitorID       string     `json:"visitor_id,omitempty"`
+	UserAgent       string     `json:"user_agent,omitempty"`
+	ViewedAt        time.Time  `json:"viewed_at"`
+	LeftAt          *time.Time `json:"left_at"`
+	DurationSeconds int64      `json:"duration_seconds"`
+}
+
 type TrainerQualityRes struct {
 	TrainerProfileID  uint    `json:"trainer_profile_id"`
 	DisplayName       string  `json:"display_name"`

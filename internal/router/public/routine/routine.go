@@ -10,6 +10,7 @@ func Register(g *gin.RouterGroup, c *routinectl.Controller, detailMW ...gin.Hand
 	rg := g.Group("/routines")
 	{
 		rg.GET("", c.ListPublic)
+		rg.POST("/:id/leave", c.Leave)
 		detail := rg.Group("")
 		detail.Use(detailMW...)
 		detail.GET("/:id", c.GetByIDPublic)

@@ -355,6 +355,30 @@ func (s *gymCommerceService) ListPTReviews(ctx context.Context, trainerProfileID
 	return &gcv1.ListRes{Total: total, Data: out}, nil
 }
 
+// AdminContentViewLogs lists individual visits (members and guests), newest first.
+func (s *gymCommerceService) AdminContentViewLogs(ctx context.Context, trainerProfileID uint, req *gcv1.ContentViewLogReq) (*gcv1.ListRes, error) {
+	page, limit := req.Page, req.Limit
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 || limit > 100 {
+		limit = 20
+	}
+	rows, total, err := s.viewLogRepo.List(ctx, trainerProfileID, req.ContentType, req.ContentID, page, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]gcv1.ContentViewLogRes, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, gcv1.ContentViewLogRes{
+			ID: r.ID, ViewerUserID: r.ViewerUserID, ViewerName: r.ViewerName, ViewerEmail: r.ViewerEmail,
+			VisitorID: r.VisitorID, UserAgent: r.UserAgent,
+			ViewedAt: r.CreatedAt, LeftAt: r.LeftAt, DurationSeconds: r.DurationSeconds,
+		})
+	}
+	return &gcv1.ListRes{Total: total, Data: out}, nil
+}
+
 func (s *gymCommerceService) TouchPTFunnel(ctx context.Context, viewerUserID uint, req *gcv1.TouchPTFunnelReq) error {
 	if s.growth == nil {
 		return nil

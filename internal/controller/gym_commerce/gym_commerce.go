@@ -1598,6 +1598,25 @@ func (c *Controller) AdminContentFunnel(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, res)
 }
 
+func (c *Controller) AdminContentViewLogs(ctx *gin.Context) {
+	id, err := parseUintParam(ctx, "id")
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, swagger.ErrBody{Error: "invalid id"})
+		return
+	}
+	var req gcv1.ContentViewLogReq
+	if err := ctx.ShouldBindQuery(&req); err != nil {
+		ctx.JSON(http.StatusBadRequest, swagger.ErrBody{Error: err.Error()})
+		return
+	}
+	res, err := c.svc.AdminContentViewLogs(ctx.Request.Context(), id, &req)
+	if err != nil {
+		writeErr(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, res)
+}
+
 func (c *Controller) AdminTrainerQuality(ctx *gin.Context) {
 	id, err := parseUintParam(ctx, "id")
 	if err != nil {

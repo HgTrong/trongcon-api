@@ -104,9 +104,10 @@ func main() {
 	branchRepo := repository.NewGymBranchRepository(db.Connection)
 	trainerRepo := repository.NewTrainerProfileRepository(db.Connection)
 	ptStatRepo := repository.NewPTContentStatRepository(db.Connection)
+	viewLogRepo := repository.NewContentViewLogRepository(db.Connection)
 	ptAttrRepo := repository.NewPTAttributionRepository(db.Connection)
 	ptReviewRepo := repository.NewPTReviewRepository(db.Connection)
-	ptGrowth := service.NewPTGrowthTracker(trainerRepo, ptStatRepo, ptAttrRepo)
+	ptGrowth := service.NewPTGrowthTracker(trainerRepo, ptStatRepo, ptAttrRepo, viewLogRepo)
 
 	uploadSvc := service.NewUploadService(cfg.OSS)
 	userSvc := service.NewUserService(userRepo, roleRepo, uploadSvc)
@@ -165,7 +166,7 @@ func main() {
 		ptPackageRepo, userPTPackageRepo, ptSessionLogRepo,
 		repository.NewPTSessionOfferRepository(db.Connection),
 		ptChatRepo, ptHoursRepo, ptBlockedRepo, ptRecurringRepo,
-		ptStatRepo, ptAttrRepo, ptReviewRepo, ptGrowth,
+		ptStatRepo, viewLogRepo, ptAttrRepo, ptReviewRepo, ptGrowth,
 		revenueShareRepo, ptEarningRepo, trainerRepo, userRepo,
 		vnpaySvc, stripeSvc,
 		cfg.VNPay.MembershipReturnURL, cfg.VNPay.PackageReturnURL,

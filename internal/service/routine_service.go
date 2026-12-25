@@ -17,7 +17,8 @@ var ErrRoutineNotFound = errors.New("routine not found")
 type RoutineService interface {
 	Create(ctx context.Context, req *routinev1.CreateReq) (*routinev1.CreateRes, error)
 	GetByID(ctx context.Context, id uint) (*routinev1.GetRes, error)
-	GetByIDPublic(ctx context.Context, id, viewerUserID uint) (*routinev1.GetRes, error)
+	GetByIDPublic(ctx context.Context, id uint, viewer ContentViewer, track bool) (*routinev1.GetRes, error)
+	LogLeave(ctx context.Context, id uint, req *routinev1.LeaveReq) error
 	Update(ctx context.Context, id uint, req *routinev1.UpdateReq) (*routinev1.UpdateRes, error)
 	Delete(ctx context.Context, id uint) error
 	List(ctx context.Context, req *routinev1.ListReq) (*routinev1.ListRes, error)
@@ -160,7 +161,14 @@ func (s *routineService) GetByID(ctx context.Context, id uint) (*routinev1.GetRe
 	return &routinev1.GetRes{Routine: toRoutineRes(rt)}, nil
 }
 
-func (s *routineService) GetByIDPublic(ctx context.Context, id, viewerUserID uint) (*routinev1.GetRes, error) {
+func (s *routineService) LogLeave(ctx context.Context, id uint, req *routinev1.LeaveReq) error {
+	if s.growth == nil {
+		return nil
+	}
+	return s.growth.LogContentLeave(ctx, ContentTypeRoutine, id, req.ViewToken, req.DurationSeconds)
+}
+
+func (s *routineService) GetByIDPublic(ctx context.Context, id uint, viewer ContentViewer, track bool) (*routinev1.GetRes, error) {
 	rt, err := s.repo.GetByID(ctx, id)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -170,20 +178,25 @@ func (s *routineService) GetByIDPublic(ctx context.Context, id, viewerUserID uin
 	}
 	if !rt.IsPublic {
 		shared := false
-		if viewerUserID > 0 && s.shareRepo != nil {
-			shared, _ = s.shareRepo.IsSharedWithUser(ctx, ContentTypeRoutine, rt.ID, viewerUserID)
+		if viewer.UserID > 0 && s.shareRepo != nil {
+			shared, _ = s.shareRepo.IsSharedWithUser(ctx, ContentTypeRoutine, rt.ID, viewer.UserID)
 		}
 		if !shared {
 			return nil, ErrRoutineNotFound
 		}
 	}
-	if views, err := s.repo.IncrementViews(ctx, rt.ID); err == nil {
-		rt.Views = views
-	}
-	if s.growth != nil {
-		s.growth.TrackContentView(ctx, ContentTypeRoutine, rt.ID, rt.Title, rt.UserID, 0)
+	viewToken := ""
+	if track {
+		if views, err := s.repo.IncrementViews(ctx, rt.ID); err == nil {
+			rt.Views = views
+		}
+		if s.growth != nil {
+			s.growth.TrackContentView(ctx, ContentTypeRoutine, rt.ID, rt.Title, rt.UserID, 0)
+			viewToken = s.growth.LogContentView(ctx, ContentTypeRoutine, rt.ID, rt.UserID, viewer)
+		}
 	}
 	res := toRoutineRes(rt)
+	res.ViewToken = viewToken
 	res.Author = authorForUserID(ctx, s.trainerRepo, s.userRepo, rt.UserID)
 	return &routinev1.GetRes{Routine: res}, nil
 }

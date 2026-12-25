@@ -2,7 +2,11 @@ package service
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"log"
 	"strings"
+	"time"
 
 	"trongcon-api/internal/entity"
 	"trongcon-api/internal/repository"
@@ -17,6 +21,9 @@ const (
 
 // PTGrowthTracker records content → profile → booking funnel for trainers.
 type PTGrowthTracker interface {
+	// LogContentView stores who opened the content and returns a token for LogContentLeave ("" when not logged).
+	LogContentView(ctx context.Context, contentType string, contentID, authorUserID uint, viewer ContentViewer) string
+	LogContentLeave(ctx context.Context, contentType string, contentID uint, token string, visibleSeconds int64) error
 	TrackContentView(ctx context.Context, contentType string, contentID uint, title string, authorUserID, viewerUserID uint)
 	TrackContentSave(ctx context.Context, contentType string, contentID uint, title string, authorUserID, viewerUserID uint)
 	TrackContentLike(ctx context.Context, contentType string, contentID uint, title string, authorUserID, viewerUserID uint)
@@ -24,18 +31,74 @@ type PTGrowthTracker interface {
 	TrackBooking(ctx context.Context, trainerProfileID, studentUserID uint, contentType string, contentID uint, title string)
 }
 
+// ContentViewer identifies who is viewing; UserID is 0 for guests.
+type ContentViewer struct {
+	UserID    uint
+	VisitorID string
+	UserAgent string
+}
+
 type ptGrowthTracker struct {
 	trainerRepo repository.TrainerProfileRepository
 	statRepo    repository.PTContentStatRepository
 	attrRepo    repository.PTAttributionRepository
+	viewLogRepo repository.ContentViewLogRepository
 }
 
 func NewPTGrowthTracker(
 	trainerRepo repository.TrainerProfileRepository,
 	statRepo repository.PTContentStatRepository,
 	attrRepo repository.PTAttributionRepository,
+	viewLogRepo repository.ContentViewLogRepository,
 ) PTGrowthTracker {
-	return &ptGrowthTracker{trainerRepo: trainerRepo, statRepo: statRepo, attrRepo: attrRepo}
+	return &ptGrowthTracker{trainerRepo: trainerRepo, statRepo: statRepo, attrRepo: attrRepo, viewLogRepo: viewLogRepo}
+}
+
+func (t *ptGrowthTracker) LogContentView(ctx context.Context, contentType string, contentID, authorUserID uint, viewer ContentViewer) string {
+	if t == nil || t.viewLogRepo == nil {
+		return ""
+	}
+	tr := t.resolveTrainer(ctx, authorUserID)
+	if tr == nil {
+		return ""
+	}
+	buf := make([]byte, 16)
+	if _, err := rand.Read(buf); err != nil {
+		return ""
+	}
+	row := &entity.ContentViewLog{
+		TrainerProfileID: tr.ID,
+		ContentType:      contentType,
+		ContentID:        contentID,
+		ViewerUserID:     viewer.UserID,
+		VisitorID:        clipText(viewer.VisitorID, 64),
+		UserAgent:        clipText(viewer.UserAgent, 400),
+		Token:            hex.EncodeToString(buf),
+	}
+	if err := t.viewLogRepo.Create(ctx, row); err != nil {
+		log.Printf("content view log: %v", err)
+		return ""
+	}
+	return row.Token
+}
+
+func (t *ptGrowthTracker) LogContentLeave(ctx context.Context, contentType string, contentID uint, token string, visibleSeconds int64) error {
+	if t == nil || t.viewLogRepo == nil || token == "" {
+		return nil
+	}
+	if visibleSeconds < 0 {
+		visibleSeconds = 0
+	}
+	return t.viewLogRepo.MarkLeft(ctx, contentType, contentID, token, visibleSeconds, time.Now())
+}
+
+// clipText drops bytes Postgres rejects and limits the length in characters.
+func clipText(s string, limit int) string {
+	s = strings.ReplaceAll(strings.ToValidUTF8(strings.TrimSpace(s), ""), "\x00", "")
+	if r := []rune(s); len(r) > limit {
+		return string(r[:limit])
+	}
+	return s
 }
 
 func (t *ptGrowthTracker) resolveTrainer(ctx context.Context, authorUserID uint) *entity.TrainerProfile {
